@@ -32,7 +32,6 @@ class _ScrollPageState extends State<ScrollPage> {
           if (notification is ScrollStartNotification) {
             _isScrolling = true;
           } else if (notification is ScrollUpdateNotification) {
-            // 获取本次滑动的方向，这个属性不存在
             if (notification.scrollDelta != null) {
               _lastScrollDirection = notification.scrollDelta! < 0
                   ? ScrollDirection.forward
@@ -40,21 +39,17 @@ class _ScrollPageState extends State<ScrollPage> {
             }
           } else if (notification is ScrollEndNotification && _isScrolling) {
             _isScrolling = false;
-            // 只在滚动结束时检查是否在顶部卡片区域
             final double currentExtent = _scrollController.offset;
             final double maxExtent = maxHeight - minHeight;
 
-            // 只在顶部卡片区域内触发自动展开或收缩
             if (currentExtent <= maxExtent) {
               Future.delayed(const Duration(milliseconds: 10), () {
                 final double expandedAmount = maxExtent - currentExtent;
 
                 if (_lastScrollDirection == ScrollDirection.forward) {
                   // 向下滚动
-                  print('scroll down');
-                  if (expandedAmount > 30) {
-                    // 展开超过30px
-                    print('auto expand');
+                  if (expandedAmount > 20) {
+                    // 展开超过20px
                     _scrollController.animateTo(
                       0,
                       duration: const Duration(milliseconds: 300),
@@ -63,10 +58,8 @@ class _ScrollPageState extends State<ScrollPage> {
                   }
                 } else if (_lastScrollDirection == ScrollDirection.reverse) {
                   // 向上滚动
-                  print('scroll up');
-                  if (expandedAmount < maxExtent - 30) {
-                    // 收缩超过30px
-                    print('auto collapse');
+                  if (expandedAmount < maxExtent - 20) {
+                    // 收缩超过20px
                     _scrollController.animateTo(
                       maxExtent,
                       duration: const Duration(milliseconds: 300),
@@ -82,7 +75,7 @@ class _ScrollPageState extends State<ScrollPage> {
         child: CustomScrollView(
           controller: _scrollController,
           physics: const BouncingScrollPhysics(),
-          slivers: [
+          slivers: <Widget>[
             SliverPersistentHeader(
               pinned: true,
               delegate: _SliverHeaderDelegate(
@@ -92,37 +85,10 @@ class _ScrollPageState extends State<ScrollPage> {
                   color: Colors.blue,
                   child: Stack(
                     children: [
-                      const Center(
-                        child: Text(
-                          '可拉伸的顶部卡片',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 8,
-                        child: GestureDetector(
-                          onTap: () {
-                            print('click');
-                            _scrollController.animateTo(
-                              0,
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeOut,
-                            );
-                          },
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.all(2),
-                              child: Icon(
-                                Icons.keyboard_arrow_down,
-                                size: 18,
-                              ),
-                            ),
-                          ),
+                      Positioned.fill(
+                        child: InnerList(
+                          maxHeight: maxHeight,
+                          minHeight: minHeight,
                         ),
                       ),
                     ],
@@ -178,7 +144,16 @@ class _SliverHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   Widget build(
       BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return SizedBox.expand(child: child);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SizedBox.expand(
+          child: _ShrinkOffsetProvider(
+            shrinkOffset: shrinkOffset,
+            child: child,
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -186,5 +161,122 @@ class _SliverHeaderDelegate extends SliverPersistentHeaderDelegate {
     return maxHeight != oldDelegate.maxHeight ||
         minHeight != oldDelegate.minHeight ||
         child != oldDelegate.child;
+  }
+}
+
+class _ShrinkOffsetProvider extends InheritedWidget {
+  final double shrinkOffset;
+
+  const _ShrinkOffsetProvider({
+    required this.shrinkOffset,
+    required Widget child,
+  }) : super(child: child);
+
+  static _ShrinkOffsetProvider? of(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<_ShrinkOffsetProvider>();
+  }
+
+  @override
+  bool updateShouldNotify(_ShrinkOffsetProvider oldWidget) {
+    return shrinkOffset != oldWidget.shrinkOffset;
+  }
+}
+
+class InnerList extends StatefulWidget {
+  final double maxHeight;
+  final double minHeight;
+
+  const InnerList({
+    Key? key,
+    required this.maxHeight,
+    required this.minHeight,
+  }) : super(key: key);
+
+  @override
+  _InnerListState createState() => _InnerListState();
+}
+
+class _InnerListState extends State<InnerList> {
+  int? selectedRow = 0; // 默认选中第一行
+
+  final List<List<int>> numbers = [
+    [1, 2, 3, 4],
+    [5, 6, 7, 8],
+    [9, 10, 11, 12],
+    [13, 14, 15, 16],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = _ShrinkOffsetProvider.of(context);
+    final shrinkOffset = provider?.shrinkOffset ?? 0;
+    final maxExtent = widget.maxHeight - widget.minHeight;
+    final expandRatio = 1 - (shrinkOffset / maxExtent).clamp(0.0, 1.0);
+
+    return Card(
+      margin: const EdgeInsets.all(8.0),
+      child: SizedBox(
+        height: widget.maxHeight - shrinkOffset,
+        child: ClipRect(
+          child: SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            child: Transform.translate(
+              offset: Offset(0, -selectedRow! * 40 * (1 - expandRatio)),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  SizedBox(height: 13), // 顶部间距
+                  ...numbers.asMap().entries.map((entry) {
+                    final rowIndex = entry.key;
+                    final row = entry.value;
+                    return AnimatedOpacity(
+                      duration: const Duration(milliseconds: 200),
+                      opacity: rowIndex == selectedRow ? 1.0 : expandRatio,
+                      child: Container(
+                        height: 40,
+                        child: buildRow(row, rowIndex),
+                      ),
+                    );
+                  }).toList(),
+                  SizedBox(height: 20), // 底部间距
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget buildRow(List<int> numbers, int rowIndex) {
+    return Container(
+      decoration: BoxDecoration(
+        color: selectedRow == rowIndex ? Colors.blue.withOpacity(0.1) : null,
+      ),
+      padding: EdgeInsets.symmetric(vertical: 10),
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            selectedRow = rowIndex;
+          });
+        },
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: numbers
+              .map((number) => Text(
+                    number.toString(),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: selectedRow == rowIndex
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      color:
+                          selectedRow == rowIndex ? Colors.blue : Colors.black,
+                    ),
+                  ))
+              .toList(),
+        ),
+      ),
+    );
   }
 }
