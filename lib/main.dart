@@ -1,4 +1,4 @@
-import 'package:flt_test_only/scroll_page.dart';
+import 'package:flt_test_only/radio.dart';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -13,10 +13,13 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Flutter Test Only',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.deepPurple,
+          brightness: Brightness.dark,
+        ),
         useMaterial3: true,
       ),
-      home: const ScrollPage(),
+      home: const RadioPage(),
     );
   }
 }

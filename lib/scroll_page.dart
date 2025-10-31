@@ -232,7 +232,7 @@ class _InnerListState extends State<InnerList> {
                     return AnimatedOpacity(
                       duration: const Duration(milliseconds: 200),
                       opacity: rowIndex == selectedRow ? 1.0 : expandRatio,
-                      child: Container(
+                      child: SizedBox(
                         height: 40,
                         child: buildRow(row, rowIndex),
                       ),
